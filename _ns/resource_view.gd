@@ -2,6 +2,7 @@
 
 class_name ResourceView
 
+const AudioViewer = preload("uid://nr6x1hml6b41") # res://addons/_lib/resource_view/src/audio/audio_viewer.gd
 const ControlViewer = preload("uid://bd2dhwch6o144") # res://addons/_lib/resource_view/src/control_viewer/control_viewer.gd
 const MaterialViewer = preload("uid://bmf1icbgkjsjx") # res://addons/_lib/resource_view/src/material/material_viewer.gd
 const Node3DViewer = preload("uid://c7kqsm24o7mlm") # res://addons/_lib/resource_view/src/node_3d_viewer/node_3d_viewer.gd

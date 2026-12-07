@@ -92,18 +92,21 @@ func _ready() -> void:
 	_apply_callables()
 
 
-func show_scene(path:String, kind:Kind) -> void:
+func show_scene(path:String, kind:Kind) -> bool:
 	if kind == Kind.SCENE_3D:
-		show_3d([path])
+		return show_3d([path])
 	elif kind == Kind.SCENE_2D:
 		show_2d(path)
+		return true
+	return false
 
-## Scenes, imported models and Mesh resources.
-func show_3d(paths:Array) -> void:
+## Scenes, imported models and Mesh resources. False when none of the paths could be loaded.
+func show_3d(paths:Array) -> bool:
 	control_viewer.clear_source()
 	canvas_view.hide()
 	node_3d_viewer.show()
 	node_3d_viewer.set_scene_paths(paths)
+	return not node_3d_viewer.mesh_manager.get_loaded_paths().is_empty()
 
 ## Call once this preview is inside the tree; ControlViewer only instances while it is.
 func show_2d(path:String) -> void:

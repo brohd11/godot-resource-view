@@ -36,10 +36,17 @@ func load_scenes(scenes_to_load:PackedStringArray):
 	_clean_cache(scenes_to_load)
 	_get_or_inst_scenes(scenes_to_load)
 	_current_mesh_index = 0
-	
+	# Callers read get_loaded_paths() right after this returns, before the first await.
+	var loaded:Array = []
+	for path in scenes_to_load:
+		if _scene_cache.has(path):
+			loaded.append(path)
+	if loaded.is_empty():
+		return
+
 	await get_tree().process_frame
-	
-	show_scene(scenes_to_load[0], scenes_to_load)
+
+	show_scene(loaded[0], loaded)
 	
 	await get_tree().process_frame
 	self.meshes_shown.emit()
@@ -68,9 +75,13 @@ func _get_or_inst_scenes(current_paths:PackedStringArray):
 		if _scene_cache.has(path):
 			continue
 		var scn = null
-		if path.get_extension() in SCENE_EXTENSIONS:
-			var pck:PackedScene = ResourceLoader.load(path)
-			scn = pck.instantiate()
+		# exists() alone isn't enough: another project's .import sidecar makes it true for absolute paths.
+		if not path.begins_with("res://") or not ResourceLoader.exists(path):
+			scn = _load_external_model(path)
+		elif path.get_extension() in SCENE_EXTENSIONS:
+			var pck = ResourceLoader.load(path) as PackedScene
+			if pck:
+				scn = pck.instantiate()
 		else:
 			var res = load(path)
 			if res is Mesh:
@@ -87,6 +98,53 @@ func _get_or_inst_scenes(current_paths:PackedStringArray):
 		_scene_cache[path] = {
 			Keys.INSTANCE: scn
 		}
+
+
+## Files outside res (or .gdignore'd) have no .import, so load() can't read them; glTF/FBX import at runtime.
+## Null when there's no runtime loader for the format (Godot has none for OBJ).
+static func _load_external_model(path:String) -> Node:
+	var ext = path.get_extension().to_lower()
+	var doc:GLTFDocument
+	var state:GLTFState
+	if ext in ["glb", "gltf"]:
+		doc = GLTFDocument.new()
+		state = GLTFState.new()
+	elif ext == "fbx" and ClassDB.class_exists(&"FBXDocument"):
+		doc = ClassDB.instantiate(&"FBXDocument")
+		state = ClassDB.instantiate(&"FBXState")
+	else:
+		return null
+	if doc.append_from_file(path, state) != OK:
+		return null
+	var root = _bake_importer_meshes(doc.generate_scene(state))
+	if root:
+		root.name = path.get_file().get_basename() # FBX roots come back unnamed; labels use this
+	return root
+
+## In the editor, generate_scene leaves ImporterMeshInstance3D for the import pipeline to bake;
+## outside it they never render and have no AABB, so swap in MeshInstance3D here.
+static func _bake_importer_meshes(root:Node) -> Node:
+	if root == null:
+		return null
+	var importers = root.find_children("*", "ImporterMeshInstance3D", true, false)
+	if root is ImporterMeshInstance3D:
+		importers.append(root)
+	for importer:ImporterMeshInstance3D in importers:
+		var mesh_instance = MeshInstance3D.new()
+		mesh_instance.name = importer.name
+		mesh_instance.transform = importer.transform
+		mesh_instance.visible = importer.visible
+		mesh_instance.skin = importer.skin
+		mesh_instance.skeleton = importer.skeleton_path
+		mesh_instance.layers = importer.layer_mask
+		mesh_instance.cast_shadow = importer.cast_shadow
+		if importer.mesh:
+			mesh_instance.mesh = importer.mesh.get_mesh()
+		importer.replace_by(mesh_instance, true)
+		if importer == root:
+			root = mesh_instance
+		importer.free()
+	return root
 
 
 func _remove_current_scenes_from_tree(scns_to_keep:=PackedStringArray()):
