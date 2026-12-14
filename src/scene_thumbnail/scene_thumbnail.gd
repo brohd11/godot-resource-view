@@ -116,7 +116,7 @@ func _save_texture(path:String, texture):
 	var save_path = TEXTURE_DIR.path_join(file_name)
 	texture.get_image().save_png(save_path)
 	
-	cache[_hash] = texture
+	cache[_hash] = {PREVIEW_PATH:save_path, PREVIEW:texture} # same shape as load_texture_cache
 
 
 func threaded_load_cache():
