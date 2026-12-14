@@ -1,4 +1,5 @@
 #! namespace ResourceView class Node3DViewer
+#! gdp-strip-cast SettingHelperJson
 extends VBoxContainer
 
 #! import_p Keys,

@@ -150,6 +150,7 @@ func delete_gen_preview():
 
 func _new_viewport():
 	var new_viewport = SubViewport.new()
+	new_viewport.own_world_3d = true
 	if is_instance_valid(viewport):
 		viewport.replace_by(new_viewport)
 		viewport.queue_free()
