@@ -3,6 +3,7 @@ extends SceneTree
 const SUITES = [
 	preload("res://addons/_lib/resource_view/_export_ignore/test/node_tree_test.gd"),
 	preload("res://addons/_lib/resource_view/_export_ignore/test/waveform_test.gd"),
+	preload("res://addons/_lib/resource_view/_export_ignore/test/node_3d_viewer_camera_test.gd"),
 ]
 
 

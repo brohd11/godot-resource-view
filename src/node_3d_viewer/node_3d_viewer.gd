@@ -230,7 +230,7 @@ func _get_path_tooltip(path:String):
 
 
 func _on_global_settings_changed():
-	camera_panel.load_settings(_global_settings[Keys.CAMERA_SETTINGS])
+	camera_panel.load_settings(_global_settings.get(Keys.CAMERA_SETTINGS, {}))
 
 func _on_camera_settings_changed():
 	_global_settings[Keys.CAMERA_SETTINGS] = camera_panel.get_settings()
@@ -313,8 +313,10 @@ class CameraPanel extends VBoxContainer:
 	var camera_rot_sens:ToolSlider
 	var camera_zoom_sens:ToolSlider
 	var camera_pan_sens:ToolSlider
+	var camera_fly_speed:ToolSlider
 	
 	var _controller:ControllerFreeView
+	var _fly_speed_dirty:bool = false
 	
 	func _init(controller:ControllerFreeView) -> void:
 		_controller = controller
@@ -344,11 +346,23 @@ class CameraPanel extends VBoxContainer:
 		camera_pan_sens.step = 0.2
 		add_child(camera_pan_sens)
 		camera_pan_sens.slider.drag_ended.connect(set_settings.bind(true))
+
+		camera_fly_speed = ToolSlider.new(Vector2(0.2, 50.0), 5.0)
+		camera_fly_speed.label_min_size.x = min_size.x
+		camera_fly_speed.expand = false
+		camera_fly_speed.label_text = "Camera Fly Speed"
+		camera_fly_speed.step = 0.2
+		add_child(camera_fly_speed)
+		camera_fly_speed.slider.drag_ended.connect(set_settings.bind(true))
+
+		_controller.fly_speed_changed.connect(_on_controller_fly_speed_changed)
+		_controller.freelook_changed.connect(_on_controller_freelook_changed)
 	
 	func load_settings(_settings:Dictionary):
 		camera_rot_sens.set_value(_settings.get("rot", 5))
 		camera_zoom_sens.set_value(_settings.get("zoom", 5))
 		camera_pan_sens.set_value(_settings.get("pan", 5))
+		camera_fly_speed.set_value(_settings.get("fly_speed", 5.0))
 		set_settings(true)
 	
 	func set_settings(val_changed, _emit_signal:=false):
@@ -356,6 +370,7 @@ class CameraPanel extends VBoxContainer:
 			_controller.mouse_rot_sens = camera_rot_sens.get_value()
 			_controller.mouse_zoom_sens = camera_zoom_sens.get_value()
 			_controller.mouse_pan_sens = camera_pan_sens.get_value()
+			_controller.fly_speed = camera_fly_speed.get_value()
 			if _emit_signal:
 				settings_changed.emit()
 	
@@ -364,8 +379,21 @@ class CameraPanel extends VBoxContainer:
 			"rot":camera_rot_sens.get_value(),
 			"zoom":camera_zoom_sens.get_value(),
 			"pan":camera_pan_sens.get_value(),
+			"fly_speed":camera_fly_speed.get_value(),
 		}
 		return data
+
+	func _on_controller_fly_speed_changed(speed: float) -> void:
+		camera_fly_speed.set_value(speed)
+		if _controller.is_freelooking():
+			_fly_speed_dirty = true
+		else:
+			settings_changed.emit()
+
+	func _on_controller_freelook_changed(active: bool) -> void:
+		if not active and _fly_speed_dirty:
+			_fly_speed_dirty = false
+			settings_changed.emit()
 
 
 class ToolSlider extends HBoxContainer:
@@ -511,6 +539,7 @@ func _build_nodes():
 	mouse_detector = Control.new()
 	sub_viewport_root.add_child(mouse_detector)
 	mouse_detector.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	mouse_detector.focus_mode = Control.FOCUS_CLICK
 	mouse_detector.set_drag_forwarding(func(_a):return null, _on_sub_viewport_can_drop_data, _on_sub_viewport_drop_data)
 	
 	sub_viewport_overlay = HBoxContainer.new()
@@ -627,7 +656,7 @@ func _build_nodes():
 	list_scene_button.pressed.connect(_list_loaded_scenes)
 	
 	reset_button.pressed.connect(controller.camera_reset)
-	mouse_detector.gui_input.connect(controller.mouse_input)
+	mouse_detector.gui_input.connect(_on_mouse_detector_gui_input)
 	
 	
 	sun_rotate_x_slider.slider.value_changed.connect(func(val):directional_light.rotation.x = deg_to_rad(val))
@@ -635,3 +664,9 @@ func _build_nodes():
 	model_rotate_slider.slider.value_changed.connect(mesh_manager.rotate_active_mesh)
 	
 	fov_slider.value_changed.connect(func(val):camera.fov = (fov_slider.max_value + fov_slider.min_value) - val;fov_label.text="(%s deg)" % camera.fov)
+
+
+func _on_mouse_detector_gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+		mouse_detector.grab_focus()
+	controller.mouse_input(event)
