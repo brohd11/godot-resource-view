@@ -3,6 +3,7 @@ extends VBoxContainer
 ## Live preview of a Control script or a Control/Node2D scene, with pick-to-select,
 ## selection highlight and inspection. Pair with ControlTreeView for a node tree.
 
+const UEngine = preload("uid://d3ly5y4q2tx57") #! resolve UtilR.UEngine
 const PickOverlay = preload("res://addons/_lib/resource_view/src/control_viewer/pick_overlay.gd")
 const ControlTreeView = preload("res://addons/_lib/resource_view/src/control_viewer/control_tree_view.gd")
 
@@ -233,12 +234,13 @@ func set_inspect_enabled(enabled: bool) -> void:
 func _inspect_object(object: Object) -> void:
 	_selected = weakref(object) if is_instance_valid(object) else null
 	_release_inspected_node()
-	if not _inspect_enabled or not Engine.is_editor_hint() or not is_instance_valid(object):
+	var ei = UEngine.get_editor_interface()
+	if not _inspect_enabled or ei == null or not is_instance_valid(object):
 		return
 	if object is Node:
 		_inspected_node = weakref(object)
 		object.tree_exiting.connect(_release_inspected_node)
-	EditorInterface.inspect_object(object, "", true)
+	ei.inspect_object(object, "", true)
 
 
 func _release_inspected_node() -> void:
@@ -248,8 +250,9 @@ func _release_inspected_node() -> void:
 	_inspected_node = null
 	if is_instance_valid(object):
 		object.tree_exiting.disconnect(_release_inspected_node)
-		if Engine.is_editor_hint() and EditorInterface.get_inspector().get_edited_object() == object:
-			EditorInterface.inspect_object(null)
+		var ei = UEngine.get_editor_interface()
+		if ei != null and ei.get_inspector().get_edited_object() == object:
+			ei.inspect_object(null)
 
 
 func set_highlight_enabled(enabled: bool) -> void:

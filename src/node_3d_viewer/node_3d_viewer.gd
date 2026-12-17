@@ -4,8 +4,9 @@ extends VBoxContainer
 
 #! import_p Keys,
 
-const PluginButton = preload("uid://redtm8tuamgm") #! resolve UIPlugin.PluginButton
-const EditorIcons = preload("uid://viocyrti6wce") #! resolve UIPlugin.EditorIcons
+const FlatButton = preload("res://addons/_lib/resource_view/src/util/flat_button.gd")
+const Icons = preload("uid://c85bmi3arnaty") #! resolve UIRuntime.Icons
+const UEngine = preload("uid://d3ly5y4q2tx57") #! resolve UtilR.UEngine
 const SettingHelperSingleton = preload("uid://60187tsv40mq") #! resolve SettingHelper.Singleton
 const SettingHelperJson = preload("uid://dku4srj2t8htd") #! resolve SettingHelper.Json
 const Options = preload("uid://dxdxq2n3imf4q") #! resolve UtilR.Nodes.PopupMenus.Options
@@ -145,14 +146,14 @@ func _on_active_scene_set(_scene_path:String, data:Dictionary):
 func _on_options_button_clicked():
 	var options = Options.new()
 	
-	options.add_option("Toggle SceneTree", _on_node_tree_button_pressed, ["FileTree"])
-	var col_icon = EditorIcons.get_icon_white("CollisionShape3D")
+	options.add_option("Toggle SceneTree", _on_node_tree_button_pressed, [Icons.get_icon(&"FileTree")])
+	var col_icon = Icons.get_icon_modulated(&"CollisionShape3D")
 	options.add_option("Toggle Collision", _on_toggle_collision, [col_icon])
-	options.add_option("Toggle Camera Controls", func():camera_panel.visible = not camera_panel.visible, ["Camera"])
-	var light_icon = EditorIcons.get_icon_white("DirectionalLight3D")
+	options.add_option("Toggle Camera Controls", func():camera_panel.visible = not camera_panel.visible, [Icons.get_icon(&"Camera")])
+	var light_icon = Icons.get_icon_modulated(&"DirectionalLight3D")
 	options.add_option("Toggle Light Controls", func():light_panel.visible = not light_panel.visible, [light_icon])
 	if panel_mode == PanelMode.FULL:
-		options.add_option("Clear Scenes", _on_clear_pressed, ["Clear"])
+		options.add_option("Clear Scenes", _on_clear_pressed, [Icons.get_icon(&"Clear")])
 	
 	right_click_handler.display_on_control(options, options_button)
 
@@ -173,7 +174,7 @@ func _on_toggle_collision():
 func _list_loaded_scenes():
 	var options = Options.new()
 	
-	var show_icon = EditorIcons.get_visibility_icon(not mesh_manager.show_only_active)
+	var show_icon = Icons.get_visibility_icon(not mesh_manager.show_only_active)
 	var show_text = "Show only active scene"
 	if mesh_manager.show_only_active:
 		show_text = "Show all scenes"
@@ -187,7 +188,7 @@ func _list_loaded_scenes():
 	else:
 		for path in loaded_scenes:
 			var ins = mesh_manager.get_scene_instance(path)
-			var root_icon = EditorIcons.get_class_icon(ins)
+			var root_icon = Icons.get_class_icon(ins)
 			options.add_option(path.get_file(), mesh_manager.show_scene.bind(path), [root_icon])
 	
 	right_click_handler.display_on_control(options, list_scene_button)
@@ -195,29 +196,32 @@ func _list_loaded_scenes():
 
 func _on_node_tree_right_clicked(path:String):
 	var options = Options.new()
-	var file_type = EditorInterface.get_resource_filesystem().get_file_type(path)
+	var ei = UEngine.get_editor_interface()
+	var file_type = ei.get_resource_filesystem().get_file_type(path) if ei != null else ""
 	if ClassDB.is_parent_class("Resource", file_type):
-		options.add_option("Edit", _activate_path.bind(path), ["Edit"])
+		options.add_option("Edit", _activate_path.bind(path), [Icons.get_icon(&"Edit")])
 	else:
-		options.add_option("Open", _activate_path.bind(path), ["Load"])
+		options.add_option("Open", _activate_path.bind(path), [Icons.get_icon(&"Load")])
 
-	options.add_option("Show in FileSystem", _navigate_to_path.bind(path), ["Filesystem"])
+	options.add_option("Show in FileSystem", _navigate_to_path.bind(path), [Icons.get_icon(&"Filesystem")])
 
 	right_click_handler.display_popup(options)
 
 func _activate_path(path:String):
 	if activate_path_callable.is_valid():
 		activate_path_callable.call(path)
+	elif UEngine.get_editor_interface() == null:
+		return
 	elif path.get_extension() in ["tscn", "scn"]:
-		EditorInterface.open_scene_from_path(path)
+		UEngine.get_editor_interface().open_scene_from_path(path)
 	else:
-		EditorInterface.edit_resource(load(path))
+		UEngine.get_editor_interface().edit_resource(load(path))
 
 func _navigate_to_path(path:String):
 	if navigate_path_callable.is_valid():
 		navigate_path_callable.call(path, self)
-	else:
-		EditorInterface.get_file_system_dock().navigate_to_path(path)
+	elif UEngine.get_editor_interface() != null:
+		UEngine.get_editor_interface().get_file_system_dock().navigate_to_path(path)
 
 func _get_path_tooltip(path:String):
 	if tooltip_callable.is_valid():
@@ -247,10 +251,12 @@ func set_light_settings(setting:Vector2):
 
 func _on_sub_viewport_can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 	if data.get("type") == "files":
-		var res_fs = EditorInterface.get_resource_filesystem()
+		var ei = UEngine.get_editor_interface()
 		var files = data.get("files")
 		for f in files:
-			if res_fs.get_file_type(f) == "PackedScene":
+			if ei != null and ei.get_resource_filesystem().get_file_type(f) == "PackedScene":
+				return true
+			if ei == null and f.get_extension().to_lower() in ["tscn", "scn", "glb", "gltf", "fbx"]:
 				return true
 	return false
 
@@ -314,8 +320,7 @@ class CameraPanel extends VBoxContainer:
 		_controller = controller
 	
 	func _ready() -> void:
-		var font = EditorInterface.get_editor_theme().get_font("default_font", "")
-		var min_size = font.get_string_size(LONGEST_SLIDER_LAB)
+		var min_size = get_theme_default_font().get_string_size(LONGEST_SLIDER_LAB)
 		camera_rot_sens = ToolSlider.new(Vector2(1, 10), 5)
 		camera_rot_sens.label_min_size.x = min_size.x
 		camera_rot_sens.expand = false
@@ -449,8 +454,7 @@ func _build_nodes():
 	right_click_handler = UtilR.Nodes.PopupMenus.Placer.new()
 	add_child(right_click_handler)
 	
-	var font = EditorInterface.get_editor_theme().get_font("default_font", "")
-	var min_slider_lab_size = font.get_string_size(LONGEST_SLIDER_LAB)
+	var min_slider_lab_size = get_theme_default_font().get_string_size(LONGEST_SLIDER_LAB)
 	
 	
 	toolbar = HBoxContainer.new()
@@ -468,19 +472,19 @@ func _build_nodes():
 	
 	toolbar.add_spacer(false)
 	
-	var reset_button = PluginButton.new("Camera", null, "Reset camera").get_button()
+	var reset_button = FlatButton.create(&"Camera", Callable(), "Reset camera")
 	toolbar.add_child(reset_button)
 	
-	prev_mesh_button = PluginButton.new("PagePrevious", null, "Make next scene active.").get_button()
+	prev_mesh_button = FlatButton.create(&"PagePrevious", Callable(), "Make next scene active.")
 	toolbar.add_child(prev_mesh_button)
 	
-	next_mesh_button = PluginButton.new("PageNext", null, "Make next scene active.").get_button()
+	next_mesh_button = FlatButton.create(&"PageNext", Callable(), "Make next scene active.")
 	toolbar.add_child(next_mesh_button)
 	
-	list_scene_button = PluginButton.new("PackedScene", null, "Make scene active.").get_button()
+	list_scene_button = FlatButton.create(&"PackedScene", Callable(), "Make scene active.")
 	toolbar.add_child(list_scene_button)
 	
-	options_button = PluginButton.new("TripleBar", _on_options_button_clicked).get_button()
+	options_button = FlatButton.create(&"TripleBar", _on_options_button_clicked)
 	toolbar.add_child(options_button)
 	
 	

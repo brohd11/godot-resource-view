@@ -2,6 +2,7 @@ extends VBoxContainer
 ## A node tree bound to one ControlViewer at a time. It is repointed at the active
 ## viewer rather than each viewer owning a tree, so it can also live in a separate dock.
 
+const UEngine = preload("uid://d3ly5y4q2tx57") #! resolve UtilR.UEngine
 const NodeTree = preload("uid://dsbpnuf6nc8l8") #! resolve ResourceView.NodeTree
 
 const ControlViewer = preload("uid://bd2dhwch6o144") #! resolve ResourceView.ControlViewer
@@ -68,16 +69,17 @@ func _activate_path(path: String) -> void:
 	if activate_path_callable.is_valid():
 		activate_path_callable.call(path)
 		return
-	if not Engine.is_editor_hint() or not ResourceLoader.exists(path):
+	var ei = UEngine.get_editor_interface()
+	if ei == null or not ResourceLoader.exists(path):
 		return
 	if path.get_extension().to_lower() in ["tscn", "scn"]:
-		EditorInterface.open_scene_from_path(path)
+		ei.open_scene_from_path(path)
 	else:
 		var resource = load(path)
 		if resource is Script:
-			EditorInterface.edit_script(resource)
+			ei.edit_script(resource)
 		else:
-			EditorInterface.edit_resource(resource)
+			ei.edit_resource(resource)
 
 
 func _can_drop(position: Vector2, data: Variant) -> bool:

@@ -6,6 +6,9 @@ signal object_selected(object: Object)
 signal item_right_clicked(path: String)
 signal path_activated(path: String)
 
+const Icons = preload("uid://c85bmi3arnaty") #! resolve UIRuntime.Icons
+const UEngine = preload("uid://d3ly5y4q2tx57") #! resolve UtilR.UEngine
+
 const PATH_BUTTON = 0
 const SCRIPT_BUTTON = 1
 const EDIT_BUTTON = 2
@@ -41,14 +44,16 @@ func _init() -> void:
 
 
 func _enter_tree() -> void:
-	if Engine.is_editor_hint():
-		EditorInterface.get_resource_filesystem().filesystem_changed.connect(_on_filesystem_changed)
+	var ei = UEngine.get_editor_interface()
+	if ei != null:
+		ei.get_resource_filesystem().filesystem_changed.connect(_on_filesystem_changed)
 	_queue_refresh()
 
 
 func _exit_tree() -> void:
-	if Engine.is_editor_hint():
-		EditorInterface.get_resource_filesystem().filesystem_changed.disconnect(_on_filesystem_changed)
+	var ei = UEngine.get_editor_interface()
+	if ei != null:
+		ei.get_resource_filesystem().filesystem_changed.disconnect(_on_filesystem_changed)
 
 
 func _notification(what: int) -> void:
@@ -263,11 +268,7 @@ func _set_item(item: TreeItem, object: Object, label: String, path: String) -> v
 	if not embedded_in.is_empty():
 		tooltip += "\nEmbedded in: %s" % embedded_in
 	item.set_tooltip_text(0, tooltip)
-	if not Engine.is_editor_hint():
-		return
-	var editor_theme = EditorInterface.get_editor_theme()
-	var icon_name = object.get_class()
-	item.set_icon(0, editor_theme.get_icon(icon_name if editor_theme.has_icon(icon_name, &"EditorIcons") else "Node", &"EditorIcons"))
+	item.set_icon(0, Icons.get_class_icon(object))
 	if not embedded_in.is_empty():
 		if _is_edited_scene(embedded_in):
 			_add_button(item, &"Edit", EDIT_BUTTON, "Edit embedded resource")
@@ -281,20 +282,22 @@ func _embedded_scene(path: String) -> String:
 
 
 func _is_edited_scene(scene_path: String) -> bool:
-	if scene_path.is_empty() or not Engine.is_editor_hint():
+	var ei = UEngine.get_editor_interface()
+	if scene_path.is_empty() or ei == null:
 		return false
-	var edited = EditorInterface.get_edited_scene_root()
+	var edited = ei.get_edited_scene_root()
 	return edited != null and edited.scene_file_path == scene_path
 
 
 func _edit_embedded(object: Object, scene_path: String) -> void:
 	if object is Resource and _is_edited_scene(scene_path):
-		EditorInterface.edit_resource(object)
+		UEngine.get_editor_interface().edit_resource(object)
 
 
 func _add_button(item: TreeItem, icon_name: StringName, id: int, tooltip: String) -> void:
-	if Engine.is_editor_hint():
-		item.add_button(0, EditorInterface.get_editor_theme().get_icon(icon_name, &"EditorIcons"), id, false, tooltip)
+	var icon = Icons.get_icon(icon_name)
+	if icon != null: # outside the editor, only when the host registered the icon
+		item.add_button(0, icon, id, false, tooltip)
 
 
 func _item_object(item: TreeItem) -> Object:
@@ -352,7 +355,7 @@ func _on_button_clicked(item: TreeItem, _column: int, id: int, mouse_button_inde
 		if script_scene.is_empty():
 			path_activated.emit(script.resource_path)
 		elif _is_edited_scene(script_scene):
-			EditorInterface.edit_script(script)
+			UEngine.get_editor_interface().edit_script(script)
 	elif id == VISIBILITY_BUTTON and (object is Node3D or object is CanvasItem):
 		object.visible = not object.visible
 		_queue_refresh()

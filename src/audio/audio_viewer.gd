@@ -3,6 +3,8 @@ extends VBoxContainer
 ## Play/seek preview for an audio file. Files without an import (outside res, or .gdignore'd)
 ## have wav/ogg/mp3 decoded straight from disk.
 
+const Icons = preload("uid://c85bmi3arnaty") #! resolve UIRuntime.Icons
+
 const EXTERNAL_EXTENSIONS = ["wav", "ogg", "mp3"]
 
 var _player:AudioStreamPlayer
@@ -28,7 +30,7 @@ func _ready() -> void:
 	add_child(icon)
 	icon.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture = EditorInterface.get_editor_theme().get_icon(&"AudioStreamPlayer", &"EditorIcons")
+	icon.texture = Icons.get_icon(&"AudioStreamPlayer")
 
 	_status_label = Label.new()
 	add_child(_status_label)
@@ -108,7 +110,7 @@ func _on_seek_drag_ended(_changed:bool) -> void:
 
 func _update_controls() -> void:
 	var playing = _player.playing
-	_play_button.icon = EditorInterface.get_editor_theme().get_icon(&"Stop" if playing else &"Play", &"EditorIcons")
+	_play_button.icon = Icons.get_icon(&"Stop" if playing else &"Play")
 	_play_button.disabled = _player.stream == null
 	_seek_slider.editable = _player.stream != null
 	set_process(playing)

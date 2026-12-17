@@ -4,7 +4,8 @@ extends VBoxContainer
 ## ControlViewer with its own toolbar and node tree. Shows whichever view fits the subject.
 
 const SceneReadFile = preload("uid://cx8sx32appge5") #! resolve UtilR.Resources.Read.Tscn
-const PluginButton = preload("uid://redtm8tuamgm") #! resolve UIPlugin.PluginButton
+const Icons = preload("uid://c85bmi3arnaty") #! resolve UIRuntime.Icons
+const FlatButton = preload("res://addons/_lib/resource_view/src/util/flat_button.gd")
 const Placer = preload("uid://cs6pl78crcr0g") #! resolve UtilR.Nodes.PopupMenus.Placer
 const Options = preload("uid://dxdxq2n3imf4q") #! resolve UtilR.Nodes.PopupMenus.Options
 const Node3DViewer = preload("uid://c7kqsm24o7mlm") #! resolve ResourceView.Node3DViewer
@@ -72,7 +73,7 @@ func _ready() -> void:
 	canvas_toolbar = HBoxContainer.new()
 	canvas_view.add_child(canvas_toolbar)
 	canvas_toolbar.add_spacer(false)
-	canvas_options_button = PluginButton.new("TripleBar", _on_canvas_options_pressed).get_button()
+	canvas_options_button = FlatButton.create(&"TripleBar", _on_canvas_options_pressed)
 	canvas_toolbar.add_child(canvas_options_button)
 
 	var split = HSplitContainer.new()
@@ -123,7 +124,7 @@ func clear() -> void:
 
 func _on_canvas_options_pressed() -> void:
 	var options = Options.new()
-	options.add_option("Toggle SceneTree", func(): control_tree.visible = not control_tree.visible, ["FileTree"])
+	options.add_option("Toggle SceneTree", func(): control_tree.visible = not control_tree.visible, [Icons.get_icon(&"FileTree")])
 	_placer.display_on_control(options, canvas_options_button)
 
 
