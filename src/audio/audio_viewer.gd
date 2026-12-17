@@ -6,11 +6,30 @@ extends VBoxContainer
 const Icons = preload("uid://c85bmi3arnaty") #! resolve UIRuntime.Icons
 
 const EXTERNAL_EXTENSIONS = ["wav", "ogg", "mp3"]
+const TOGGLE_OFF_ALPHA = 0.45
+
+## Autoplay or loop was toggled, from its button or in code; hosts persist them.
+signal settings_changed
+
+## Start playing as soon as set_path loads a stream.
+var autoplay:= false:
+	set(value):
+		autoplay = value
+		_sync_toggle(_autoplay_button, value)
+		settings_changed.emit()
+## Replay from the start when playback ends.
+var loop:= false:
+	set(value):
+		loop = value
+		_sync_toggle(_loop_button, value)
+		settings_changed.emit()
 
 var _player:AudioStreamPlayer
 var _play_button:Button
 var _seek_slider:HSlider
 var _time_label:Label
+var _autoplay_button:Button
+var _loop_button:Button
 var _status_label:Label
 var _seeking:= false
 
@@ -52,6 +71,12 @@ func _ready() -> void:
 	_seek_slider.drag_ended.connect(_on_seek_drag_ended)
 	_time_label = Label.new()
 	controls.add_child(_time_label)
+	_autoplay_button = _new_toggle(&"AutoPlay", "Play on selection", func(on): autoplay = on)
+	controls.add_child(_autoplay_button)
+	_sync_toggle(_autoplay_button, autoplay)
+	_loop_button = _new_toggle(&"Loop", "Loop", func(on): loop = on)
+	controls.add_child(_loop_button)
+	_sync_toggle(_loop_button, loop)
 
 	_player = AudioStreamPlayer.new()
 	add_child(_player)
@@ -66,6 +91,8 @@ func set_path(path:String) -> void:
 	_status_label.visible = stream == null
 	_status_label.text = "Couldn't load audio."
 	_seek_slider.max_value = stream.get_length() if stream else 0.0
+	if autoplay and stream != null:
+		_player.play()
 	_update_controls()
 
 
@@ -97,6 +124,10 @@ func _on_play_pressed() -> void:
 
 
 func _on_finished() -> void:
+	# Replaying here loops wav, ogg and mp3 alike, without each stream type's own loop settings.
+	if loop and _player.stream != null:
+		_player.play(0.0)
+		return
 	_seek_slider.set_value_no_signal(0.0)
 	_update_controls()
 
@@ -119,6 +150,27 @@ func _update_controls() -> void:
 
 func _update_time_label() -> void:
 	_time_label.text = "%s / %s" % [_format_time(_seek_slider.value), _format_time(_seek_slider.max_value)]
+
+
+func _new_toggle(icon_name:StringName, tooltip:String, on_toggled:Callable) -> Button:
+	var button = Button.new()
+	button.flat = true
+	button.toggle_mode = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.icon = Icons.get_icon(icon_name)
+	if button.icon == null:
+		button.text = tooltip
+	button.tooltip_text = tooltip
+	button.toggled.connect(on_toggled)
+	return button
+
+
+# Dimmed when off: a flat button's pressed state is invisible in the default (runtime) theme.
+func _sync_toggle(button:Button, on:bool) -> void:
+	if not is_instance_valid(button):
+		return
+	button.set_pressed_no_signal(on)
+	button.self_modulate.a = 1.0 if on else TOGGLE_OFF_ALPHA
 
 
 static func _format_time(seconds:float) -> String:
