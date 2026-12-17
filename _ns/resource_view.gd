@@ -10,3 +10,4 @@ const NodeTree = preload("uid://dsbpnuf6nc8l8") # res://addons/_lib/resource_vie
 const SceneThumbnail = preload("uid://pvd516cw8g5m") # res://addons/_lib/resource_view/src/scene_thumbnail/scene_thumbnail.gd
 const SceneViewer = preload("uid://crni663ngyj7x") # res://addons/_lib/resource_view/src/scene_viewer/scene_viewer.gd
 const TextViewer = preload("uid://pkyepa1hmp4") # res://addons/_lib/resource_view/src/text/text_viewer.gd
+const WaveformView = preload("uid://cid08dq2whop5") # res://addons/_lib/resource_view/src/audio/waveform_view.gd

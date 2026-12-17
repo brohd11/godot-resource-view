@@ -40,3 +40,11 @@ Run hierarchy tests with `test resource_view` in Editor Console or:
 ```sh
 godot --headless --path . --script res://addons/_lib/resource_view/_export_ignore/test/run_headless.gd
 ```
+
+## AudioViewer and WaveformView
+
+`ResourceView.AudioViewer` plays a stream with seek, Autoplay and Loop, over a
+`ResourceView.WaveformView`. The waveform is decoded with `AudioStreamPlayback.mix_audio()` on a
+worker thread, so it works outside the editor for wav, ogg and mp3. It's cached per file
+(path + mtime). Click or drag it to seek. `WaveformView.compute_peaks(stream, buckets)` returns
+the (min, max) peaks directly.
